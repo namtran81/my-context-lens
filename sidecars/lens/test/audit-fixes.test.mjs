@@ -136,8 +136,21 @@ test('FN-8 parseTranscript request fields and last model wins', () => {
   ].join('\n'));
   assert.equal(p.model, 'Claude Opus 5.5 (High)');
   const argsChars = JSON.stringify({ toolSummary: 'S' }).length;
-  assert.deepEqual(p.requests[0],
-    { step: 1, input: 10, cache: 5, output: 7, context: 15, contentChars: 4, argsChars });
+  assert.deepEqual(p.requests[0], {
+    step: 1,
+    input: 10,
+    cache: 5,
+    cacheWrite: 0,
+    hasCacheTelemetry: true,
+    output: 7,
+    context: 15,
+    model: null,
+    settingModel: 'Gemini 3 Pro',
+    createdAt: null,
+    status: null,
+    contentChars: 4,
+    argsChars
+  });
   assert.equal(p.toolCalls[0].argsChars, argsChars);
 });
 

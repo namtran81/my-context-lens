@@ -40,13 +40,14 @@ function loadLensConfig() {
     },
     workspaceDirs: [],
     autocompactThreshold: null,
+    cacheIdleTtlMinutes: 5,
     brainDir: null
   };
 }
 
 app.page('/', () => {
   const htmlPath = join(__dirname, 'index.html');
-  const html = existsSync(htmlPath) ? readFileSync(htmlPath, 'utf-8') : '<h1>Context Lens</h1>';
+  const html = existsSync(htmlPath) ? readFileSync(htmlPath, 'utf-8') : '<h1>My Context Lens</h1>';
   return new Response(html, {
     contentType: 'text/html; charset=utf-8',
     headers: {

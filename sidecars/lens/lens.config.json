@@ -12,5 +12,6 @@
   },
   "workspaceDirs": [],
   "autocompactThreshold": null,
+  "cacheIdleTtlMinutes": 5,
   "brainDir": null
 }

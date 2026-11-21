@@ -31,6 +31,10 @@ export function decodeArg(v) {
   return v;
 }
 
+function toNonNegativeFinite(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+}
+
 export const MODEL_RE = /changed setting `Model Selection` from .+? to (.+?)\.(?=\s*(?:[A-Z]|<|\n|$))/;
 
 export function parseTranscript(text) {
@@ -56,8 +60,22 @@ export function parseTranscript(text) {
       lastCheckpoint = s.step_index;
       checkpointChars = content.length;
     } else if (s.type === 'PLANNER_RESPONSE') {
-      const input = s.input_tokens ?? 0;
-      const cache = s.cache_read_tokens ?? 0;
+      const input = toNonNegativeFinite(s.input_tokens) ?? 0;
+      const rawCacheRead = toNonNegativeFinite(s.cache_read_tokens);
+      const cache = rawCacheRead ?? 0;
+      const rawCacheWrite =
+        toNonNegativeFinite(s.cache_creation_input_tokens) ??
+        toNonNegativeFinite(s.cache_write_tokens);
+      const cacheWrite = rawCacheWrite ?? 0;
+      const output = toNonNegativeFinite(s.output_tokens) ?? 0;
+      const hasCacheTelemetry = rawCacheRead !== null || rawCacheWrite !== null;
+      const reqModel = typeof s.model === 'string' && s.model.trim() ? s.model.trim() : null;
+      let createdAt = null;
+      if (typeof s.created_at === 'string' && s.created_at.trim()) {
+        const parsedMs = Date.parse(s.created_at);
+        if (Number.isFinite(parsedMs)) createdAt = parsedMs;
+      }
+      const status = typeof s.status === 'string' ? s.status : null;
       const thinking = typeof s.thinking === 'string' ? s.thinking : '';
       const calls = (s.tool_calls ?? []).map(tc => {
         const args = Object.fromEntries(
@@ -77,8 +95,14 @@ export function parseTranscript(text) {
         step: s.step_index,
         input,
         cache,
-        output: s.output_tokens ?? 0,
-        context: input + cache,
+        cacheWrite,
+        hasCacheTelemetry,
+        output,
+        context: input + cacheWrite + cache,
+        model: reqModel,
+        settingModel: model || null,
+        createdAt,
+        status,
         contentChars: content.length + thinking.length,
         argsChars: calls.reduce((sum, c) => sum + c.argsChars, 0)
       });

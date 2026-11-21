@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Context Lens</title>
+  <title>My Context Lens</title>
   <script src="/preload.js"></script>
   <style>
     *, ::before, ::after {
@@ -156,6 +156,7 @@
     .bg-\[var\(--secondary\,\#27272a\)\]\/60 { background-color: color-mix(in srgb, var(--secondary, #27272a) 60%, transparent); }
     .bg-\[var\(--primary\,\#3b82f6\)\]\/10 { background-color: color-mix(in srgb, var(--primary, #3b82f6) 10%, transparent); }
     .bg-zinc-800 { background-color: #27272a; }
+    .bg-zinc-500 { background-color: #71717a; }
     .bg-emerald-500 { background-color: #10b981; }
     .bg-amber-500 { background-color: #f59e0b; }
     .bg-amber-500\/10 { background-color: rgba(245, 158, 11, 0.1); }
@@ -174,9 +175,39 @@
     .text-amber-300 { color: #fcd34d; }
     .text-blue-400 { color: #60a5fa; }
     .text-blue-300\/80 { color: rgba(147, 197, 253, 0.8); }
+    .text-cyan-300 { color: #67e8f9; }
     .text-indigo-400 { color: #818cf8; }
     .text-emerald-400 { color: #34d399; }
     .text-emerald-300 { color: #6ee7b7; }
+    .pc-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem;
+      border-width: 1px;
+      font-size: 10px;
+      line-height: 0.875rem;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .pc-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.05rem 0.25rem;
+      border-radius: 0.25rem;
+      border-width: 1px;
+      font-size: 9px;
+      line-height: 0.75rem;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .pc-pill-warm { background-color: rgba(16, 185, 129, 0.15); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+    .pc-pill-cold { background-color: rgba(6, 182, 212, 0.15); color: #67e8f9; border-color: rgba(6, 182, 212, 0.3); }
+    .pc-pill-reset { background-color: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3); }
+    .pc-pill-break { background-color: rgba(244, 63, 94, 0.15); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+    .pc-pill-muted { background-color: rgba(63, 63, 70, 0.45); color: #a1a1aa; border-color: rgba(113, 113, 122, 0.35); }
+    .pc-cause-break { background-color: rgba(244, 63, 94, 0.1); border-color: rgba(244, 63, 94, 0.25); color: #fda4af; }
+    .pc-cause-reset { background-color: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.25); color: #fcd34d; }
 
     /* Interactivity & Animations */
     .cursor-pointer { cursor: pointer; }
@@ -197,9 +228,9 @@
     
     <!-- Top Bar -->
     <div class="flex items-center justify-between pb-2 border-b border-[var(--border,#27272a)] gap-2">
-      <div class="flex items-center gap-2 shrink-0" title="Context Lens: real-time LLM context inspector">
+      <div class="flex items-center gap-2 shrink-0" title="My Context Lens: real-time LLM context inspector">
         <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-        <h1 class="text-sm font-semibold tracking-wide uppercase text-[var(--foreground,#f4f4f5)]">Context Lens</h1>
+        <h1 class="text-sm font-semibold tracking-wide uppercase text-[var(--foreground,#f4f4f5)]">My Context Lens</h1>
         <span id="model-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono truncate max-w-[120px]">—</span>
       </div>
 
@@ -243,6 +274,11 @@
       <div id="legend-container" class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--muted-foreground,#a1a1aa)] pt-1">
         <!-- Legend items inserted dynamically -->
       </div>
+    </div>
+
+    <!-- Prompt Cache Card -->
+    <div id="prompt-cache-card" class="bg-[var(--card,#18181b)] border border-[var(--border,#27272a)] rounded-xl p-3 shadow-lg text-xs space-y-2">
+      <!-- Prompt Cache telemetry rendered dynamically -->
     </div>
 
     <!-- Category Breakdown List (Collapsible with state retention) -->
@@ -314,12 +350,40 @@
   <script>
     // Formatting helpers
     const fmt = n => Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—';
+    const fmtPct = v => Number.isFinite(v) ? v.toFixed(1) + '%' : '—';
     const pct = (n, w) => (Number.isFinite(n) && Number.isFinite(w) && w > 0)
       ? ((n / w) * 100).toFixed(1) + '%'
       : '—';
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.round((ms || 0) / 1000));
+      if (totalSec < 60) return `${totalSec}s`;
+      const totalMin = Math.floor(totalSec / 60);
+      if (totalMin < 60) return `${totalMin}m`;
+      const hrs = Math.floor(totalMin / 60);
+      const remMin = totalMin % 60;
+      return remMin > 0 ? `${hrs}h ${remMin}m` : `${hrs}h`;
+    }
+
+    function formatEventCause(event) {
+      if (!event) return '';
+      let base;
+      if (event.cause === 'ttl_expiry') {
+        base = `Likely TTL expiry · idle ${formatDuration(event.idleMs)}`;
+      } else if (event.cause === 'compaction') {
+        base = 'Compaction reset';
+      } else if (event.cause === 'model_switch') {
+        base = 'Model switch';
+      } else {
+        base = 'Prefix invalidated';
+      }
+      return event.tokensLost > 0
+        ? `${base} · ${fmt(event.tokensLost)} tokens dropped`
+        : base;
+    }
 
     const COLOR_CLASSES = {
       blue: { bg: 'bg-blue-500', dot: 'bg-blue-500' },
@@ -332,6 +396,8 @@
 
     // State retention across polls
     const expandedIds = new Set();
+    let promptCacheHistoryOpen = false;
+    let lastPromptCacheConvId = null;
     let currentData = null;
     let currentBrainPath = '';
     let manualSessionId = null;
@@ -384,6 +450,7 @@
     async function onSessionSelectChange() {
       const select = document.getElementById('session-select');
       manualSessionId = select.value || null;
+      promptCacheHistoryOpen = false;
       await fetchStats();
     }
 
@@ -574,6 +641,9 @@
         note.classList.add('hidden');
       }
 
+      // Render Prompt Cache telemetry card
+      renderPromptCache(data);
+
       // Render Categories Breakdown List
       renderCategories(data);
 
@@ -667,11 +737,173 @@
       }
     }
 
+    const PROMPT_CACHE_PILLS = {
+      warm: { label: 'Warm', cls: 'pc-pill-warm' },
+      cold: { label: 'Cold', cls: 'pc-pill-cold' },
+      reset: { label: 'Reset', cls: 'pc-pill-reset' },
+      break: { label: 'Break', cls: 'pc-pill-break' },
+      unavailable: { label: 'Unavailable', cls: 'pc-pill-muted' },
+      waiting: { label: '—', cls: 'pc-pill-muted' }
+    };
+
+    function renderPromptCache(data) {
+      const card = document.getElementById('prompt-cache-card');
+      if (!card) return;
+
+      const convId = data?.conversationId || '';
+      let prevScrollTop = 0;
+      if (convId !== lastPromptCacheConvId) {
+        lastPromptCacheConvId = convId;
+        promptCacheHistoryOpen = false;
+        prevScrollTop = 0;
+      } else {
+        prevScrollTop = document.getElementById('pc-history-list')?.scrollTop || 0;
+      }
+
+      const pc = data?.promptCache || {
+        available: false,
+        status: 'waiting',
+        latest: null,
+        cumulative: null,
+        breakCount: 0,
+        resetCount: 0,
+        history: []
+      };
+
+      const pill = PROMPT_CACHE_PILLS[pc.status] || PROMPT_CACHE_PILLS.waiting;
+      const priorBreaksNote = (pc.status === 'warm' && pc.breakCount > 0)
+        ? `<span class="text-[10px] text-zinc-400 font-mono">· ${pc.breakCount} prior ${pc.breakCount === 1 ? 'break' : 'breaks'}</span>`
+        : '';
+
+      let html = `
+        <div class="flex items-center justify-between border-b border-[var(--border,#27272a)] pb-1.5 gap-2">
+          <div class="flex items-center gap-1.5 overflow-hidden">
+            <span class="font-semibold text-[var(--foreground,#f4f4f5)]">Prompt Cache</span>
+            ${priorBreaksNote}
+          </div>
+          <span class="pc-pill ${pill.cls} shrink-0">${pill.label}</span>
+        </div>
+      `;
+
+      if (!pc.available) {
+        const msg = pc.status === 'unavailable'
+          ? 'Prompt cache metrics not reported by this session&#39;s transcript.'
+          : 'Waiting for first model request…';
+        html += `<div class="text-[11px] text-[var(--muted-foreground,#a1a1aa)]">${msg}</div>`;
+        card.innerHTML = html;
+        return;
+      }
+
+      if ((pc.status === 'break' || pc.status === 'reset') && pc.latest?.event) {
+        const causeCls = pc.status === 'break' ? 'pc-cause-break' : 'pc-cause-reset';
+        html += `<div class="border rounded-lg px-2 py-1 text-[11px] ${causeCls}">${esc(formatEventCause(pc.latest.event))}</div>`;
+      }
+
+      const latest = pc.latest || {};
+      const cum = pc.cumulative || {};
+      const latestTotal = (latest.cacheRead || 0) + (latest.cacheWrite || 0) + (latest.freshInput || 0);
+
+      let splitBarHtml = '';
+      if (latestTotal > 0) {
+        const segs = [
+          { label: 'Cache Read', tokens: latest.cacheRead || 0, cls: 'bg-emerald-500' },
+          ...(latest.cacheWrite > 0 ? [{ label: 'Cache Write', tokens: latest.cacheWrite, cls: 'bg-cyan-500' }] : []),
+          { label: 'Fresh Input', tokens: latest.freshInput || 0, cls: 'bg-zinc-500' }
+        ];
+        for (const seg of segs) {
+          if (seg.tokens <= 0) continue;
+          const wPct = Math.max((seg.tokens / latestTotal) * 100, 0.4).toFixed(2);
+          splitBarHtml += `<div style="width: ${wPct}%" class="${seg.cls} transition-all duration-300" title="${seg.label}: ${fmt(seg.tokens)} (${pct(seg.tokens, latestTotal)})"></div>`;
+        }
+      }
+
+      html += `
+        <div class="space-y-1">
+          <div class="h-2 w-full bg-[var(--secondary,#27272a)] rounded-full overflow-hidden flex" title="Latest Model Request input split">
+            ${splitBarHtml}
+          </div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[var(--muted-foreground,#a1a1aa)]">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Cache Read</span>
+            ${latest.cacheWrite > 0 ? '<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-500"></span>Cache Write</span>' : ''}
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-zinc-500"></span>Fresh Input</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <div class="bg-[var(--secondary,#27272a)]/60 border border-[var(--border,#27272a)] rounded-lg p-2 space-y-0.5">
+            <div class="text-[10px] text-[var(--muted-foreground,#a1a1aa)] font-medium">Latest Request</div>
+            <div class="text-sm font-bold font-mono text-emerald-300">${fmtPct(latest.hitRatePct)} <span class="text-[10px] font-normal text-zinc-400">hit rate</span></div>
+            <div class="text-[10px] text-zinc-300 font-mono">Retention ${fmtPct(latest.retentionPct)}</div>
+            <div class="text-[10px] text-zinc-400 font-mono">Read ${fmt(latest.cacheRead)} · Fresh ${fmt(latest.freshInput)}${latest.cacheWrite > 0 ? ` · <span class="text-cyan-300">Write ${fmt(latest.cacheWrite)}</span>` : ''}</div>
+          </div>
+
+          <div class="bg-[var(--secondary,#27272a)]/60 border border-[var(--border,#27272a)] rounded-lg p-2 space-y-0.5">
+            <div class="text-[10px] text-[var(--muted-foreground,#a1a1aa)] font-medium">Session Cumulative</div>
+            <div class="text-sm font-bold font-mono text-zinc-300">${fmtPct(cum.hitRatePct)} <span class="text-[10px] font-normal text-zinc-400">hit rate</span></div>
+            <div class="text-[10px] text-zinc-400 font-mono">Read ${fmt(cum.cacheRead)} · Fresh ${fmt(cum.freshInput)}${(cum.cacheWrite || 0) > 0 ? ` · <span class="text-cyan-300">Write ${fmt(cum.cacheWrite)}</span>` : ''}</div>
+            <div class="text-[10px] text-zinc-500 font-mono">${fmt(cum.requests)} ${cum.requests === 1 ? 'req' : 'reqs'} · ${pc.breakCount || 0} ${(pc.breakCount || 0) === 1 ? 'break' : 'breaks'} · ${pc.resetCount || 0} ${(pc.resetCount || 0) === 1 ? 'reset' : 'resets'}</div>
+          </div>
+        </div>
+      `;
+
+      const history = Array.isArray(pc.history) ? pc.history : [];
+      if (history.length > 0) {
+        const rowsHtml = history.map(row => {
+          const eventBadge = row.event
+            ? `<div class="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                 <span class="pc-tag ${row.event.kind === 'break' ? 'pc-pill-break' : 'pc-pill-reset'}">${row.event.kind === 'break' ? 'Break' : 'Reset'}</span>
+                 <span class="text-zinc-300 truncate">${esc(formatEventCause(row.event))}</span>
+               </div>`
+            : '';
+          return `
+            <div class="py-1 px-1.5 rounded bg-[var(--secondary,#27272a)]/60 border-b border-zinc-800/40">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-zinc-300 font-semibold">#${esc(row.step)}</span>
+                <span class="text-emerald-300">Hit ${fmtPct(row.hitRatePct)}</span>
+                <span class="text-zinc-400">Ret ${fmtPct(row.retentionPct)}</span>
+              </div>
+              <div class="text-zinc-400">R ${fmt(row.cacheRead)} / F ${fmt(row.freshInput)}${row.cacheWrite > 0 ? ` / W ${fmt(row.cacheWrite)}` : ''}</div>
+              ${eventBadge}
+            </div>
+          `;
+        }).join('');
+
+        html += `
+          <div class="border-t border-[var(--border,#27272a)] pt-2">
+            <button type="button" data-pc-history-toggle class="w-full flex items-center justify-between p-1.5 rounded hover:bg-[var(--accent,#27272a)]/40 transition-colors text-[11px] text-zinc-300 cursor-pointer">
+              <span>Request History (${history.length})</span>
+              <span class="text-[10px] text-zinc-400 font-mono">${promptCacheHistoryOpen ? 'Hide' : 'Show'}</span>
+            </button>
+            <div id="pc-history-list" class="${promptCacheHistoryOpen ? '' : 'hidden'} mt-2 space-y-1 text-[10px] font-mono max-h-48 overflow-y-auto pr-1">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      card.innerHTML = html;
+      if (prevScrollTop > 0) {
+        const listEl = document.getElementById('pc-history-list');
+        if (listEl) listEl.scrollTop = prevScrollTop;
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('session-select')?.addEventListener('change', onSessionSelectChange);
       document.getElementById('conv-badge')?.addEventListener('click', copySessionPath);
       document.getElementById('btn-compact')?.addEventListener('click', triggerCompact);
       document.getElementById('btn-refresh')?.addEventListener('click', fetchStats);
+
+      const pcCard = document.getElementById('prompt-cache-card');
+      if (pcCard) {
+        pcCard.addEventListener('click', (ev) => {
+          const trigger = ev.target.closest('[data-pc-history-toggle]');
+          if (trigger) {
+            promptCacheHistoryOpen = !promptCacheHistoryOpen;
+            if (currentData) renderPromptCache(currentData);
+          }
+        });
+      }
 
       const catContainer = document.getElementById('categories-container');
       if (catContainer) {

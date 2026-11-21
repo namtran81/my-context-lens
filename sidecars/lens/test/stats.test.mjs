@@ -50,14 +50,25 @@ test('emptyStatsResponse returns default structure with warnings', () => {
   assert.equal(resp.total, null);
   assert.equal(resp.free, null);
   assert.deepEqual(resp.warnings, ['Log not found']);
+  assert.deepEqual(resp.promptCache, {
+    available: false,
+    status: 'waiting',
+    latest: null,
+    cumulative: null,
+    breakCount: 0,
+    resetCount: 0,
+    history: [],
+    idleThresholdMs: 300000
+  });
 });
 
 test('buildStats assembles full telemetry with breakdown, window, forecast, and verification', () => {
   const parsed = {
     model: 'Gemini 4 Argon (Medium)',
+    steps: [],
     requests: [
-      { step: 1, context: 10000, output: 100, input: 8000, cache: 2000, contentChars: 400, argsChars: 0 },
-      { step: 3, context: 14000, output: 150, input: 1000, cache: 13000, contentChars: 800, argsChars: 0 }
+      { step: 1, context: 10000, output: 100, input: 8000, cache: 2000, hasCacheTelemetry: true, contentChars: 400, argsChars: 0 },
+      { step: 3, context: 14000, output: 150, input: 1000, cache: 13000, hasCacheTelemetry: true, contentChars: 800, argsChars: 0 }
     ],
     userInputs: [
       { step: 0, chars: 400 },
@@ -111,4 +122,15 @@ test('buildStats assembles full telemetry with breakdown, window, forecast, and 
 
   assert.ok(stats.forecast.next > stats.total);
   assert.equal(stats.verification.samples, 1);
+
+  assert.equal(stats.promptCache.available, true);
+  assert.equal(stats.promptCache.status, 'warm');
+  assert.equal(stats.promptCache.latest.step, 3);
+  assert.equal(stats.promptCache.latest.hitRatePct, 92.9);
+  assert.equal(stats.promptCache.latest.retentionPct, 100);
+  assert.equal(stats.promptCache.cumulative.requests, 2);
+  assert.equal(stats.promptCache.breakCount, 0);
+  assert.equal(stats.promptCache.resetCount, 0);
+  assert.equal(stats.promptCache.history.length, 2);
+  assert.equal(stats.promptCache.idleThresholdMs, 300000);
 });

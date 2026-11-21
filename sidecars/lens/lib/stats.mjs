@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { computeBreakdown } from './breakdown.mjs';
 import { backtest, forecastNext } from './forecast.mjs';
 import { resolveWindow } from './cache.mjs';
+import { computePromptCache } from './prompt-cache.mjs';
 
 export function normalizeWorkspaceDirs(workspaceDirs = []) {
   if (!Array.isArray(workspaceDirs)) return [];
@@ -42,6 +43,7 @@ export function emptyStatsResponse(config, conversationId, brainPath, warning) {
     autocompact: config?.autocompactThreshold ?? null,
     forecast: { next: null, delta: null },
     verification: { forecast: null, actual: null, delta: null, errorPct: null, mape: null, samples: 0 },
+    promptCache: computePromptCache(null, config),
     warnings: warning ? [warning] : []
   };
 }
@@ -65,6 +67,7 @@ export function buildStats(parsed, scanned, config = {}, meta = {}) {
 
   const forecast = forecastNext(parsed);
   const verification = backtest(parsed);
+  const promptCache = computePromptCache(parsed, config);
 
   return {
     conversationId: meta.conversationId || null,
@@ -78,6 +81,7 @@ export function buildStats(parsed, scanned, config = {}, meta = {}) {
     autocompact: config?.autocompactThreshold ?? null,
     forecast,
     verification,
+    promptCache,
     warnings: breakdown.warnings
   };
 }
