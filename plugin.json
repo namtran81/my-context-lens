@@ -1,5 +1,18 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "my-context-lens",
-  "description": "Real-time context window usage breakdown, Prompt Cache telemetry, and next-message forecast HUD. Requires Antigravity Desktop 2.24.0+."
+  "displayName": "My Context Lens",
+  "version": "2.0.0",
+  "description": "Real-time context window usage breakdown, Prompt Cache telemetry, and next-message forecast MCP App for Antigravity Desktop.",
+  "author": "namtran81",
+  "homepage": "https://github.com/namtran81/my-context-lens",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/namtran81/my-context-lens.git"
+  },
+  "suggestedPrompts": [
+    "Open My Context Lens",
+    "Check my Prompt Cache hit rate and any cache breaks",
+    "Forecast next-message context usage for this session"
+  ]
 }
