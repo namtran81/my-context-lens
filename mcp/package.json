@@ -1,0 +1,27 @@
+{
+  "name": "my-context-lens-mcp",
+  "version": "2.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "namtran81",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/namtran81/my-context-lens.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.4"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
