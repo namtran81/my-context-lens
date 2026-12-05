@@ -16,6 +16,7 @@
 
 - **Official MCP App Architecture (`v2.0.0`)**: Replaced the legacy `sidecar_sdk` sidecar with a standard stdio MCP server (`mcp_config.json`, `my-context-lens_lens`) and a self-contained `ui://my-context-lens/app.html` UI built with `@modelcontextprotocol/ext-apps`, supporting both **side pane (`aux_pane`)** and **left sidebar (`global`)** entrypoints as well as inline `open_context_lens` calls.
 - **Theme-Adaptive & Zero Runtime `node_modules`**: Uses MCP App host CSS variables (`--color-background-*`, `--color-text-*`, `--color-border-*`) for both light and dark themes, and ships pre-bundled `mcp/dist/server.cjs` and `mcp/dist/app.html`.
+- **HUD Appearance Controls**: Built-in top-bar gear toggle (`Auto` / `Dark` / `Light` theme, `10px`–`18px` proportional typography scaling, curated swatches + custom font color picker with WCAG 2.1 contrast warnings), persisted in `${PLUGIN_DATA}/appearance.json` and synchronized across open panes.
 - **Prompt Cache Telemetry & Attribution**: Added a dedicated Prompt Cache HUD card tracking Cache Read, Fresh Input, and Cache Write tokens, Cache Hit Rate, Prefix Retention, Cache Break vs. Expected Reset attribution (compaction, model switch, idle TTL expiry, prefix invalidation), and a collapsible 30-request history drawer (documented in [GLOSSARY.md](GLOSSARY.md) and [ADR-0001](docs/adr/0001-prefix-retention-and-cache-break-detection.md)).
 - **Expanded Model Windows & Test Coverage**: Added current model window presets (`Orchestrator`, `Gemini 4`, `Gemini 3.8`, `Gemini 3.1 Flash Image`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `GPT-OSS`, etc.), a pure testable service layer (`mcp/lib/service.mjs`), and 81 automated `node:test` unit and stdio MCP server integration tests.
 
@@ -43,7 +44,7 @@ When your conversation gets long and nears the model's token capacity, Antigravi
 ## Features
 
 - **Official Antigravity Desktop MCP App**: Configured via `mcp_config.json` (`my-context-lens_lens` stdio server) and served as a self-contained `ui://my-context-lens/app.html` MCP App supporting both the **side pane (`aux_pane`)** and **left sidebar (`global`)** entrypoints, plus inline tool invocations (`open_context_lens`).
-- **Theme-Adaptive UI**: Uses standard MCP App host style variables (`--color-background-*`, `--color-text-*`, `--color-border-*`) so both light and dark Antigravity themes render cleanly.
+- **Theme-Adaptive UI & Appearance Controls**: Inherits live Antigravity host theme tokens in `Auto` mode, or switch directly to self-contained `Dark` / `Light` palettes, scale typography (`10px`–`18px`), and customize primary font color with WCAG AA contrast checks from the top-bar gear panel.
 - **Segmented Capacity Bar**: Visualizes used vs. available tokens relative to model-specific context limits (`Orchestrator`, `Gemini 2.5/3/3.8/4`, `Claude Opus/Sonnet/Haiku`, `GPT-OSS`, etc.), with an optional autocompact threshold marker.
 - **Granular Token Breakdown**:
   - **Conversation Turns**: User prompts and assistant responses over time.
@@ -177,13 +178,15 @@ Customize context window targets and paths in `mcp/lens.config.json`:
 - `autocompactThreshold`: Optional marker on the usage bar. A value up to `1` is a fraction of the window (for example `0.8`); a larger value is a token count. `null` hides it.
 - `cacheIdleTtlMinutes`: Idle duration in minutes before a Cache Break is attributed to likely TTL expiry (default `5`; `null` disables idle-TTL attribution).
 - `brainDir`: Explicit path override for Antigravity conversation storage (defaults to `~/.gemini/antigravity/brain`).
+- `appearance` (optional): Default **Appearance Profile** (`{ "theme": "auto" | "dark" | "light", "fontSize": 10..18, "fontColor": "#rrggbb" | "" }`) used when no user override exists in `${PLUGIN_DATA}/appearance.json`.
 
 ---
 
 ## Architecture & Documentation
 
-- [GLOSSARY.md](GLOSSARY.md) — Ubiquitous language for session units (`User Turn`, `Model Request`) and Prompt Cache telemetry terms.
+- [GLOSSARY.md](GLOSSARY.md) — Ubiquitous language for session units (`User Turn`, `Model Request`), **Prompt Cache** telemetry, and **Context HUD** appearance terms.
 - [ADR-0001: Prefix Retention & Cache Break Detection](docs/adr/0001-prefix-retention-and-cache-break-detection.md) — Rationale for measuring Prefix Retention separately from Cache Hit Rate and distinguishing Cache Breaks from Expected Resets.
+- [ADR-0002: Persist HUD Appearance in Plugin Data](docs/adr/0002-persist-hud-appearance-in-plugin-data.md) — Rationale for storing **Appearance Profiles** in `${PLUGIN_DATA}` via app-only MCP tools instead of `localStorage` or `mcp/lens.config.json`.
 - [CHANGELOG.md](CHANGELOG.md) — Release history and fork changes.
 
 ---
@@ -201,7 +204,7 @@ npm --prefix mcp test
 > **Windows PowerShell note**: If PowerShell execution policy blocks `npm.ps1`, use `npm.cmd` (for example `npm.cmd --prefix mcp test`).
 
 - **Live UI iteration**: Set `MY_CONTEXT_LENS_APP_HTML` to point at an alternate HTML file or re-run `npm --prefix mcp run build` to regenerate `mcp/dist/app.html` and `mcp/dist/server.cjs`.
-- **Tests**: Covers all telemetry `mcp/lib/` modules (`parse`, `breakdown`, `forecast`, `prompt-cache`, `stats`, `scan`, `paths`, `cache`, `service`) plus stdio MCP protocol integration tests (`mcp/test/mcp-server.test.mjs`).
+- **Tests**: Covers all telemetry and appearance `mcp/lib/` modules (`parse`, `breakdown`, `forecast`, `prompt-cache`, `stats`, `scan`, `paths`, `cache`, `appearance`, `service`) plus stdio MCP protocol integration tests (`mcp/test/mcp-server.test.mjs`).
 
 ---
 

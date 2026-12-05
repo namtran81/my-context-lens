@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -120,7 +120,8 @@ test('dist/server.cjs exposes MCP App tools, ui:// resource, and context snapsho
     brainDir
   }), 'utf8');
 
-  const child = spawn(process.execPath, [SERVER_BUNDLE], {
+  const dataDir = join(tempRoot, 'plugin-data');
+  const child = spawn(process.execPath, [SERVER_BUNDLE, `--data-dir=${dataDir}`], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: {
       ...process.env,
@@ -163,6 +164,8 @@ test('dist/server.cjs exposes MCP App tools, ui:// resource, and context snapsho
   assert.ok(Array.isArray(toolsResult.tools));
   const openTool = toolsResult.tools.find((tool) => tool.name === 'open_context_lens');
   const statsTool = toolsResult.tools.find((tool) => tool.name === 'get_context_stats');
+  const saveAppTool = toolsResult.tools.find((tool) => tool.name === 'save_appearance');
+  const resetAppTool = toolsResult.tools.find((tool) => tool.name === 'reset_appearance');
 
   assert.ok(openTool, 'open_context_lens tool must be listed');
   assert.equal(openTool._meta?.ui?.resourceUri, 'ui://my-context-lens/app.html');
@@ -173,6 +176,10 @@ test('dist/server.cjs exposes MCP App tools, ui:// resource, and context snapsho
 
   assert.ok(statsTool, 'get_context_stats tool must be listed');
   assert.deepEqual(statsTool._meta?.ui?.visibility, ['app']);
+  assert.ok(saveAppTool, 'save_appearance tool must be listed');
+  assert.deepEqual(saveAppTool._meta?.ui?.visibility, ['app']);
+  assert.ok(resetAppTool, 'reset_appearance tool must be listed');
+  assert.deepEqual(resetAppTool._meta?.ui?.visibility, ['app']);
 
   // 3. resources/list and resources/read
   const resList = await rpc.request('resources/list', {});
@@ -191,6 +198,9 @@ test('dist/server.cjs exposes MCP App tools, ui:// resource, and context snapsho
   assert.match(content.text, /<!DOCTYPE html>/i);
   assert.match(content.text, /<script>/);
   assert.ok(!content.text.includes('<!-- INLINE_APP_SCRIPT -->'));
+  assert.ok(!content.text.includes('<!-- INITIAL_APPEARANCE_ATTRS -->'));
+  assert.ok(!content.text.includes('<!-- INITIAL_APPEARANCE_JSON -->'));
+  assert.match(content.text, /data-mcl-theme-pref="auto"/);
 
   // 4. tools/call on open_context_lens and get_context_stats with {}
   const openCall = await rpc.request('tools/call', {
@@ -213,6 +223,55 @@ test('dist/server.cjs exposes MCP App tools, ui:// resource, and context snapsho
   assert.equal(statsCall.structuredContent?.activeConversationId, convId);
   assert.equal(statsCall.structuredContent?.stats?.total, 12000);
   assert.equal(statsCall.structuredContent?.recentConversations?.length, 1);
+  assert.deepEqual(statsCall.structuredContent?.appearance, {
+    theme: 'auto',
+    fontSize: 12,
+    fontColor: ''
+  });
+
+  // 5. save_appearance, snapshot sync, resources/read hydration, and reset_appearance
+  const saveCall = await rpc.request('tools/call', {
+    name: 'save_appearance',
+    arguments: { theme: 'light', fontSize: 15, fontColor: '#1e3a8a' }
+  });
+  assert.notEqual(saveCall.isError, true);
+  assert.equal(saveCall.content?.[0]?.text, 'ok');
+  assert.deepEqual(saveCall.structuredContent?.appearance, {
+    theme: 'light',
+    fontSize: 15,
+    fontColor: '#1e3a8a'
+  });
+  assert.ok(existsSync(join(dataDir, 'appearance.json')));
+
+  const statsAfterSave = await rpc.request('tools/call', {
+    name: 'get_context_stats',
+    arguments: {}
+  });
+  assert.deepEqual(statsAfterSave.structuredContent?.appearance, {
+    theme: 'light',
+    fontSize: 15,
+    fontColor: '#1e3a8a'
+  });
+
+  const hydratedRead = await rpc.request('resources/read', { uri: 'ui://my-context-lens/app.html' });
+  const hydratedHtml = hydratedRead.contents?.[0]?.text || '';
+  assert.match(hydratedHtml, /data-mcl-theme-pref="light"/);
+  assert.match(hydratedHtml, /data-mcl-resolved-theme="light"/);
+  assert.match(hydratedHtml, /data-mcl-custom-color="1"/);
+  assert.match(hydratedHtml, /--mcl-font-scale:1\.25/);
+  assert.match(hydratedHtml, /--mcl-custom-fg:#1e3a8a/);
+
+  const resetCall = await rpc.request('tools/call', {
+    name: 'reset_appearance',
+    arguments: {}
+  });
+  assert.notEqual(resetCall.isError, true);
+  assert.deepEqual(resetCall.structuredContent?.appearance, {
+    theme: 'auto',
+    fontSize: 12,
+    fontColor: ''
+  });
+  assert.equal(existsSync(join(dataDir, 'appearance.json')), false);
 
   assert.equal(stderr.trim(), '');
 });

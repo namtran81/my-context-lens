@@ -22625,6 +22625,96 @@ function buildStats(parsed, scanned, config2 = {}, meta = {}) {
   };
 }
 
+// lib/appearance.mjs
+var VALID_THEMES = Object.freeze(["auto", "dark", "light"]);
+var FONT_SIZE_MIN = 10;
+var FONT_SIZE_MAX = 18;
+var FONT_SIZE_DEFAULT = 12;
+var DEFAULT_APPEARANCE = Object.freeze({
+  theme: "auto",
+  fontSize: FONT_SIZE_DEFAULT,
+  fontColor: ""
+});
+var SWATCHES = Object.freeze({
+  dark: Object.freeze([
+    Object.freeze({ hex: "#f4f4f5", label: "Crisp Zinc" }),
+    Object.freeze({ hex: "#e2e8f0", label: "Soft Slate" }),
+    Object.freeze({ hex: "#fef3c7", label: "Warm Cream" }),
+    Object.freeze({ hex: "#bae6fd", label: "Ice Sky" }),
+    Object.freeze({ hex: "#bbf7d0", label: "Soft Mint" }),
+    Object.freeze({ hex: "#fde68a", label: "Soft Amber" })
+  ]),
+  light: Object.freeze([
+    Object.freeze({ hex: "#0f172a", label: "Deep Slate" }),
+    Object.freeze({ hex: "#27272a", label: "Charcoal" }),
+    Object.freeze({ hex: "#3f2e21", label: "Warm Espresso" }),
+    Object.freeze({ hex: "#1e3a8a", label: "Deep Navy" }),
+    Object.freeze({ hex: "#064e3b", label: "Deep Forest" }),
+    Object.freeze({ hex: "#7f1d1d", label: "Deep Burgundy" })
+  ])
+});
+var INITIAL_ATTRS_PLACEHOLDER = "<!-- INITIAL_APPEARANCE_ATTRS -->";
+var INITIAL_JSON_PLACEHOLDER = "<!-- INITIAL_APPEARANCE_JSON -->";
+function normalizeHexColor(raw) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const r = trimmed[1];
+    const g = trimmed[2];
+    const b = trimmed[3];
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  return "";
+}
+function normalizeAppearance(raw, fallback = DEFAULT_APPEARANCE) {
+  const base = fallback && typeof fallback === "object" ? fallback : DEFAULT_APPEARANCE;
+  const baseTheme = typeof base.theme === "string" && VALID_THEMES.includes(base.theme) ? base.theme : DEFAULT_APPEARANCE.theme;
+  const baseSize = typeof base.fontSize === "number" && Number.isFinite(base.fontSize) ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(base.fontSize))) : FONT_SIZE_DEFAULT;
+  const baseColor = normalizeHexColor(base.fontColor);
+  const obj = raw && typeof raw === "object" ? raw : {};
+  const rawTheme = typeof obj.theme === "string" ? obj.theme.trim().toLowerCase() : "";
+  const theme = VALID_THEMES.includes(rawTheme) ? rawTheme : baseTheme;
+  let fontSize = baseSize;
+  if (typeof obj.fontSize === "number" && Number.isFinite(obj.fontSize)) {
+    fontSize = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(obj.fontSize)));
+  } else if (typeof obj.fontSize === "string" && obj.fontSize.trim() !== "") {
+    const parsed = Number(obj.fontSize);
+    if (Number.isFinite(parsed)) {
+      fontSize = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(parsed)));
+    }
+  }
+  const fontColor = Object.prototype.hasOwnProperty.call(obj, "fontColor") ? normalizeHexColor(obj.fontColor) : baseColor;
+  return { theme, fontSize, fontColor };
+}
+function buildInitialAppearanceAttrs(appearance) {
+  const normalized = normalizeAppearance(appearance);
+  const scale = Number((normalized.fontSize / FONT_SIZE_DEFAULT).toFixed(4));
+  const styleParts = [`--mcl-font-scale:${scale}`];
+  if (normalized.fontColor) {
+    styleParts.push(`--mcl-custom-fg:${normalized.fontColor}`);
+  }
+  const attrs = [
+    `data-mcl-theme-pref="${normalized.theme}"`,
+    ...normalized.theme === "dark" || normalized.theme === "light" ? [`data-mcl-resolved-theme="${normalized.theme}"`] : [],
+    ...normalized.fontColor ? ['data-mcl-custom-color="1"'] : [],
+    `style="${styleParts.join(";")}"`
+  ];
+  return ` ${attrs.join(" ")}`;
+}
+function hydrateAppearanceHtml(html, appearance) {
+  const normalized = normalizeAppearance(appearance);
+  const attrs = buildInitialAppearanceAttrs(normalized);
+  const json = JSON.stringify(normalized).replace(/</g, "\\u003c");
+  let out = String(html || "");
+  out = out.replace(INITIAL_ATTRS_PLACEHOLDER, () => attrs);
+  out = out.replace(INITIAL_JSON_PLACEHOLDER, () => json);
+  return out;
+}
+
 // lib/service.mjs
 var MODULE_DIR = typeof __dirname !== "undefined" ? __dirname : (0, import_node_path4.dirname)((0, import_node_url2.fileURLToPath)(void 0));
 var DEFAULT_CONFIG_PATH = (0, import_node_path4.join)(MODULE_DIR, "..", "lens.config.json");
@@ -22704,6 +22794,8 @@ function formatSummaryText(snapshot) {
 }
 function createLensService(options = {}) {
   const configPath2 = options.configPath || DEFAULT_CONFIG_PATH;
+  const resolvedDataDir = options.dataDir || process.env.MY_CONTEXT_LENS_DATA_DIR || (0, import_node_path4.join)((0, import_node_os2.homedir)(), ".gemini", "antigravity", "plugin_data", "my-context-lens");
+  const appearancePath = (0, import_node_path4.join)(resolvedDataDir, "appearance.json");
   const fileCache = options.fileCache || createFileCache(20);
   const ttlCache = options.ttlCache || createTtlCache(3e4, 20);
   const maxTranscriptBytes = Number.isFinite(options.maxTranscriptBytes) && options.maxTranscriptBytes > 0 ? options.maxTranscriptBytes : DEFAULT_MAX_TRANSCRIPT_BYTES;
@@ -22764,8 +22856,44 @@ function createLensService(options = {}) {
     ttlCache.set(recentCacheKey, topRecents, 3e3);
     return topRecents;
   }
+  function getDefaultAppearance(config2 = loadLensConfig()) {
+    return normalizeAppearance(config2?.appearance, DEFAULT_APPEARANCE);
+  }
+  function loadAppearance(config2 = loadLensConfig()) {
+    const defaults = getDefaultAppearance(config2);
+    if ((0, import_node_fs4.existsSync)(appearancePath)) {
+      try {
+        const parsed = JSON.parse((0, import_node_fs4.readFileSync)(appearancePath, "utf8"));
+        return normalizeAppearance({ ...defaults, ...parsed }, defaults);
+      } catch {
+      }
+    }
+    return defaults;
+  }
+  function saveAppearance(patch = {}) {
+    const config2 = loadLensConfig();
+    const defaults = getDefaultAppearance(config2);
+    const current = loadAppearance(config2);
+    const input = patch && typeof patch === "object" ? patch : {};
+    const merged = {
+      theme: input.theme !== void 0 ? input.theme : current.theme,
+      fontSize: input.fontSize !== void 0 ? input.fontSize : current.fontSize,
+      fontColor: input.fontColor !== void 0 ? input.fontColor : current.fontColor
+    };
+    const normalized = normalizeAppearance(merged, defaults);
+    (0, import_node_fs4.mkdirSync)(resolvedDataDir, { recursive: true });
+    (0, import_node_fs4.writeFileSync)(appearancePath, JSON.stringify(normalized, null, 2) + "\n", "utf8");
+    return normalized;
+  }
+  function resetAppearance() {
+    if ((0, import_node_fs4.existsSync)(appearancePath)) {
+      (0, import_node_fs4.rmSync)(appearancePath, { force: true });
+    }
+    return getDefaultAppearance();
+  }
   function getContextSnapshot({ conversationId, workspaceDirs } = {}) {
     const config2 = loadLensConfig();
+    const appearance = loadAppearance(config2);
     const recentConversations = listRecentConversations(config2);
     const requestedConvId = typeof conversationId === "string" ? conversationId.trim() : "";
     const activeConvId = requestedConvId || recentConversations[0]?.id || "";
@@ -22773,7 +22901,8 @@ function createLensService(options = {}) {
       return {
         stats: emptyStatsResponse(config2, null, "", "No conversationId provided"),
         recentConversations,
-        activeConversationId: ""
+        activeConversationId: "",
+        appearance
       };
     }
     const brainBase = config2.brainDir || (0, import_node_path4.join)((0, import_node_os2.homedir)(), ".gemini", "antigravity", "brain");
@@ -22782,7 +22911,8 @@ function createLensService(options = {}) {
       return {
         stats: emptyStatsResponse(config2, null, "", "Invalid conversationId format"),
         recentConversations,
-        activeConversationId: ""
+        activeConversationId: "",
+        appearance
       };
     }
     const displayBrainPath = redactHomePath(brainPath);
@@ -22793,7 +22923,8 @@ function createLensService(options = {}) {
       return {
         stats: emptyStatsResponse(config2, activeConvId, displayBrainPath, "Conversation log not found on disk"),
         recentConversations,
-        activeConversationId: activeConvId
+        activeConversationId: activeConvId,
+        appearance
       };
     }
     let parsed = fileCache.get(activeLogPath);
@@ -22804,7 +22935,8 @@ function createLensService(options = {}) {
           return {
             stats: emptyStatsResponse(config2, activeConvId, displayBrainPath, "Transcript file exceeds 50MB safety limit"),
             recentConversations,
-            activeConversationId: activeConvId
+            activeConversationId: activeConvId,
+            appearance
           };
         }
         const text = (0, import_node_fs4.readFileSync)(activeLogPath, "utf8");
@@ -22814,7 +22946,8 @@ function createLensService(options = {}) {
         return {
           stats: emptyStatsResponse(config2, activeConvId, displayBrainPath, "Failed reading conversation transcript"),
           recentConversations,
-          activeConversationId: activeConvId
+          activeConversationId: activeConvId,
+          appearance
         };
       }
     }
@@ -22838,14 +22971,18 @@ function createLensService(options = {}) {
     return {
       stats,
       recentConversations,
-      activeConversationId: activeConvId
+      activeConversationId: activeConvId,
+      appearance
     };
   }
   return {
     loadLensConfig,
     listRecentConversations,
     getContextSnapshot,
-    formatSummaryText
+    formatSummaryText,
+    loadAppearance,
+    saveAppearance,
+    resetAppearance
   };
 }
 
@@ -22853,6 +22990,19 @@ function createLensService(options = {}) {
 var SERVER_DIR = typeof __dirname !== "undefined" ? __dirname : (0, import_node_path5.dirname)((0, import_node_url3.fileURLToPath)(void 0));
 var APP_RESOURCE_URI = "ui://my-context-lens/app.html";
 var APP_MIME_TYPE = "text/html;profile=mcp-app";
+function resolveDataDirArg(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith("--data-dir=")) {
+      const val = arg.slice("--data-dir=".length).trim();
+      if (val) return val;
+    } else if (arg === "--data-dir" && typeof argv[i + 1] === "string") {
+      const val = argv[i + 1].trim();
+      if (val) return val;
+    }
+  }
+  return process.env.MY_CONTEXT_LENS_DATA_DIR || void 0;
+}
 function resolveAppHtmlPath() {
   if (process.env.MY_CONTEXT_LENS_APP_HTML) {
     return process.env.MY_CONTEXT_LENS_APP_HTML;
@@ -22864,7 +23014,8 @@ function resolveAppHtmlPath() {
   return (0, import_node_path5.join)(SERVER_DIR, "..", "dist", "app.html");
 }
 var configPath = process.env.MY_CONTEXT_LENS_CONFIG || (0, import_node_path5.join)(SERVER_DIR, "..", "lens.config.json");
-var service = createLensService({ configPath });
+var dataDir = resolveDataDirArg(process.argv.slice(2));
+var service = createLensService({ configPath, dataDir });
 var server = new McpServer({
   name: "my-context-lens",
   version: "2.0.0"
@@ -22887,7 +23038,8 @@ server.registerResource(
     if (!(0, import_node_fs5.existsSync)(htmlPath)) {
       throw new Error(`MCP App bundle not found at ${htmlPath}. Run "npm run build" in mcp/.`);
     }
-    const html = (0, import_node_fs5.readFileSync)(htmlPath, "utf8");
+    const rawHtml = (0, import_node_fs5.readFileSync)(htmlPath, "utf8");
+    const html = hydrateAppearanceHtml(rawHtml, service.loadAppearance());
     return {
       contents: [
         {
@@ -22965,6 +23117,60 @@ server.registerTool(
         }
       ],
       structuredContent: snapshot
+    };
+  }
+);
+server.registerTool(
+  "save_appearance",
+  {
+    title: "Save HUD Appearance",
+    description: "App-only tool to persist HUD Appearance Profile changes.",
+    inputSchema: {
+      theme: external_exports.enum(["auto", "dark", "light"]).optional(),
+      fontSize: external_exports.number().optional(),
+      fontColor: external_exports.string().optional()
+    },
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
+  },
+  async (args = {}) => {
+    const appearance = service.saveAppearance(args);
+    return {
+      content: [
+        {
+          type: "text",
+          text: "ok"
+        }
+      ],
+      structuredContent: { appearance }
+    };
+  }
+);
+server.registerTool(
+  "reset_appearance",
+  {
+    title: "Reset HUD Appearance",
+    description: "App-only tool to reset the HUD Appearance Profile to defaults.",
+    inputSchema: {},
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
+  },
+  async () => {
+    const appearance = service.resetAppearance();
+    return {
+      content: [
+        {
+          type: "text",
+          text: "ok"
+        }
+      ],
+      structuredContent: { appearance }
     };
   }
 );

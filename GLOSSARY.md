@@ -47,3 +47,17 @@ _Avoid_: Cache bust, cache miss (for partial drops)
 **Expected Reset**:
 A predictable drop in cached prefix caused by a compaction checkpoint or a model switch rather than an unexpected invalidation.
 _Avoid_: Cache break, cache error
+
+### Context HUD & Appearance
+
+**Context HUD**:
+The interactive panel that displays real-time context window usage, **Prompt Cache** telemetry, category breakdowns, and next-message forecasts across Antigravity Desktop's side pane, left sidebar, or inline conversation view.
+_Avoid_: Dashboard, widget, sidecar panel
+
+**Appearance Profile**:
+The user's persisted visual configuration for the **Context HUD**—theme preference (`Auto`, `Dark`, or `Light`), proportional font scale, and optional custom primary font color.
+_Avoid_: UI settings, theme config, style overrides
+
+**Resolved Theme**:
+The effective color mode (`Dark` or `Light`) currently active in the **Context HUD** after resolving `Auto` against the host theme, which governs palette surfaces, curated font color swatches, and contrast checks.
+_Avoid_: Active theme, theme mode

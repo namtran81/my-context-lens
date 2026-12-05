@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"<!-- INITIAL_APPEARANCE_ATTRS -->>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +10,10 @@
       border-width: 0;
       border-style: solid;
       border-color: var(--color-border-primary, #27272a);
+    }
+    html {
+      color-scheme: light dark;
+      --mcl-font-scale: 1;
     }
     html, body {
       margin: 0;
@@ -24,8 +28,8 @@
       user-select: none;
       line-height: 1.5;
     }
-    h1 { margin: 0; }
-    button, select {
+    h1, h2 { margin: 0; }
+    button, select, input {
       font-family: inherit;
       font-size: 100%;
       line-height: inherit;
@@ -35,11 +39,126 @@
       background-color: transparent;
       background-image: none;
     }
+    :where(button, select, input):focus-visible {
+      outline: 2px solid var(--color-ring-primary, #3b82f6);
+      outline-offset: 2px;
+    }
     svg { display: block; vertical-align: middle; }
     ::-webkit-scrollbar { width: 4px; }
     ::-webkit-scrollbar-thumb {
       background: var(--color-border-secondary, #3f3f46);
       border-radius: 4px;
+    }
+
+    /* Auto Light fallback tokens (lower precedence than inline host style variables on <html>) */
+    html[data-mcl-resolved-theme="light"] {
+      color-scheme: light;
+      --color-background-primary: #f8fafc;
+      --color-background-secondary: #ffffff;
+      --color-background-tertiary: #f1f5f9;
+      --color-text-primary: #0f172a;
+      --color-text-secondary: #475569;
+      --color-text-tertiary: #64748b;
+      --color-border-primary: #cbd5e1;
+      --color-border-secondary: #94a3b8;
+      --color-ring-primary: #2563eb;
+      --color-background-info: rgba(37, 99, 235, 0.1);
+      --color-text-info: #1d4ed8;
+      --color-border-info: rgba(37, 99, 235, 0.3);
+      --color-background-success: rgba(16, 185, 129, 0.14);
+      --color-text-success: #065f46;
+      --color-border-success: rgba(5, 150, 105, 0.35);
+      --color-background-warning: rgba(245, 158, 11, 0.14);
+      --color-text-warning: #92400e;
+      --color-border-warning: rgba(217, 119, 6, 0.35);
+      --color-background-danger: rgba(244, 63, 94, 0.12);
+      --color-text-danger: #9f1239;
+      --color-border-danger: rgba(225, 29, 72, 0.35);
+    }
+
+    /* Explicit Dark override (beats inherited host inline styles on <html>) */
+    html[data-mcl-theme-pref="dark"] body {
+      color-scheme: dark;
+      --color-background-primary: #09090b;
+      --color-background-secondary: #18181b;
+      --color-background-tertiary: #27272a;
+      --color-text-primary: #f4f4f5;
+      --color-text-secondary: #a1a1aa;
+      --color-text-tertiary: #71717a;
+      --color-border-primary: #27272a;
+      --color-border-secondary: #3f3f46;
+      --color-ring-primary: #3b82f6;
+      --color-background-info: rgba(59, 130, 246, 0.12);
+      --color-text-info: #60a5fa;
+      --color-border-info: rgba(59, 130, 246, 0.3);
+      --color-background-success: rgba(16, 185, 129, 0.15);
+      --color-text-success: #34d399;
+      --color-border-success: rgba(16, 185, 129, 0.35);
+      --color-background-warning: rgba(245, 158, 11, 0.15);
+      --color-text-warning: #fcd34d;
+      --color-border-warning: rgba(245, 158, 11, 0.35);
+      --color-background-danger: rgba(244, 63, 94, 0.15);
+      --color-text-danger: #fda4af;
+      --color-border-danger: rgba(244, 63, 94, 0.35);
+    }
+
+    /* Explicit Light override (beats inherited host inline styles on <html>) */
+    html[data-mcl-theme-pref="light"] body {
+      color-scheme: light;
+      --color-background-primary: #f8fafc;
+      --color-background-secondary: #ffffff;
+      --color-background-tertiary: #f1f5f9;
+      --color-text-primary: #0f172a;
+      --color-text-secondary: #475569;
+      --color-text-tertiary: #64748b;
+      --color-border-primary: #cbd5e1;
+      --color-border-secondary: #94a3b8;
+      --color-ring-primary: #2563eb;
+      --color-background-info: rgba(37, 99, 235, 0.1);
+      --color-text-info: #1d4ed8;
+      --color-border-info: rgba(37, 99, 235, 0.3);
+      --color-background-success: rgba(16, 185, 129, 0.14);
+      --color-text-success: #065f46;
+      --color-border-success: rgba(5, 150, 105, 0.35);
+      --color-background-warning: rgba(245, 158, 11, 0.14);
+      --color-text-warning: #92400e;
+      --color-border-warning: rgba(217, 119, 6, 0.35);
+      --color-background-danger: rgba(244, 63, 94, 0.12);
+      --color-text-danger: #9f1239;
+      --color-border-danger: rgba(225, 29, 72, 0.35);
+    }
+
+    /* Custom Primary Font Color (derives muted tiers safely in oklab) */
+    html[data-mcl-custom-color="1"] body {
+      --color-text-primary: var(--mcl-custom-fg);
+      --color-text-secondary: color-mix(in oklab, var(--mcl-custom-fg) 72%, var(--color-background-primary, #09090b));
+      --color-text-tertiary: color-mix(in oklab, var(--mcl-custom-fg) 56%, var(--color-background-primary, #09090b));
+    }
+
+    html[data-mcl-resolved-theme="light"] body .shadow-card {
+      box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+    }
+    html[data-mcl-resolved-theme="light"] body .text-indigo-400 {
+      color: #4338ca;
+    }
+
+    #session-select,
+    #session-select option {
+      background-color: var(--color-background-tertiary, #27272a);
+      color: var(--color-text-primary, #f4f4f5);
+    }
+
+    /* Visually hidden accessibility helper */
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
     }
 
     /* Layout & Sizing */
@@ -52,7 +171,7 @@
     .min-h-screen { min-height: 100vh; }
     .mx-auto { margin-left: auto; margin-right: auto; }
     .w-full { width: 100%; }
-    .w-12 { width: 3rem; }
+    .w-12 { min-width: calc(3rem * var(--mcl-font-scale, 1)); width: auto; }
     .w-3\.5 { width: 0.875rem; }
     .h-3\.5 { height: 0.875rem; }
     .w-2\.5 { width: 0.625rem; }
@@ -130,17 +249,16 @@
     .rounded-lg { border-radius: 0.5rem; }
     .rounded { border-radius: 0.25rem; }
     .rounded-sm { border-radius: 0.125rem; }
-    .outline-none { outline: 2px solid transparent; outline-offset: 2px; }
     .shadow-card { box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.12); }
 
-    /* Typography */
+    /* Proportional Typography Scaling */
     .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
-    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
-    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
-    .text-xs { font-size: 0.75rem; line-height: 1rem; }
-    .text-\[11px\] { font-size: 11px; line-height: 1rem; }
-    .text-\[10px\] { font-size: 10px; line-height: 0.875rem; }
-    .text-\[9px\] { font-size: 9px; line-height: 0.75rem; }
+    .text-2xl { font-size: calc(1.5rem * var(--mcl-font-scale, 1)); line-height: calc(2rem * var(--mcl-font-scale, 1)); }
+    .text-sm { font-size: calc(0.875rem * var(--mcl-font-scale, 1)); line-height: calc(1.25rem * var(--mcl-font-scale, 1)); }
+    .text-xs { font-size: calc(0.75rem * var(--mcl-font-scale, 1)); line-height: calc(1rem * var(--mcl-font-scale, 1)); }
+    .text-\[11px\] { font-size: calc(11px * var(--mcl-font-scale, 1)); line-height: calc(1rem * var(--mcl-font-scale, 1)); }
+    .text-\[10px\] { font-size: calc(10px * var(--mcl-font-scale, 1)); line-height: calc(0.875rem * var(--mcl-font-scale, 1)); }
+    .text-\[9px\] { font-size: calc(9px * var(--mcl-font-scale, 1)); line-height: calc(0.75rem * var(--mcl-font-scale, 1)); }
     .font-bold { font-weight: 700; }
     .font-semibold { font-weight: 600; }
     .font-medium { font-weight: 500; }
@@ -186,8 +304,8 @@
       padding: 0.125rem 0.375rem;
       border-radius: 0.25rem;
       border-width: 1px;
-      font-size: 10px;
-      line-height: 0.875rem;
+      font-size: calc(10px * var(--mcl-font-scale, 1));
+      line-height: calc(0.875rem * var(--mcl-font-scale, 1));
       font-weight: 600;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
@@ -197,8 +315,8 @@
       padding: 0.05rem 0.25rem;
       border-radius: 0.25rem;
       border-width: 1px;
-      font-size: 9px;
-      line-height: 0.75rem;
+      font-size: calc(9px * var(--mcl-font-scale, 1));
+      line-height: calc(0.75rem * var(--mcl-font-scale, 1));
       font-weight: 600;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
@@ -238,6 +356,286 @@
       color: var(--color-text-warning, #fcd34d);
     }
 
+    /* Top-bar layout with pinned far-right gear button */
+    [data-mcl-topbar] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 0.5rem;
+      row-gap: 0.375rem;
+    }
+    [data-mcl-topbar] > div:first-child {
+      grid-row: 1;
+      grid-column: 1;
+      min-width: 0;
+      flex-shrink: 1;
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
+    }
+    [data-mcl-topbar] > #mcl-settings-btn {
+      grid-row: 1;
+      grid-column: 2;
+      justify-self: end;
+      align-self: center;
+    }
+    [data-mcl-topbar] > div:nth-child(2) {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+      overflow: visible;
+    }
+
+    #mcl-settings-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 26px;
+      min-block-size: 26px;
+      padding: 4px;
+      border-radius: 0.375rem;
+      border: 1px solid var(--color-border-primary, #27272a);
+      background-color: var(--color-background-tertiary, #27272a);
+      color: var(--color-text-secondary, #a1a1aa);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+    }
+    #mcl-settings-btn:hover,
+    #mcl-settings-btn[aria-expanded="true"] {
+      color: var(--color-text-primary, #f4f4f5);
+      background-color: color-mix(in srgb, var(--color-text-primary, #ffffff) 8%, var(--color-background-tertiary, #27272a));
+      border-color: var(--color-ring-primary, #3b82f6);
+    }
+    #mcl-settings-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Inline Collapsible Appearance Panel (stable control typography) */
+    #mcl-appearance-panel[hidden],
+    #mcl-contrast-warning[hidden] {
+      display: none !important;
+    }
+    #mcl-appearance-panel {
+      background-color: var(--color-background-secondary, #18181b);
+      border: 1px solid var(--color-border-primary, #27272a);
+      border-radius: 0.75rem;
+      padding: 0.75rem;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--color-text-primary, #f4f4f5);
+      box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.22);
+    }
+    .mcl-panel-stack > * + * { margin-top: 0.625rem; }
+    .mcl-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 0.375rem;
+      border-bottom: 1px solid var(--color-border-primary, #27272a);
+    }
+    .mcl-panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-primary, #f4f4f5);
+    }
+    .mcl-icon-close {
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      border-radius: 0.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-text-secondary, #a1a1aa);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .mcl-icon-close:hover {
+      background-color: var(--color-background-tertiary, #27272a);
+      color: var(--color-text-primary, #f4f4f5);
+    }
+    .mcl-field { display: flex; flex-direction: column; gap: 0.35rem; }
+    .mcl-field-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .mcl-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-text-secondary, #a1a1aa);
+    }
+    .mcl-mono-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--color-text-primary, #f4f4f5);
+    }
+    .mcl-segmented {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.25rem;
+      padding: 0.2rem;
+      border-radius: 0.5rem;
+      background-color: var(--color-background-tertiary, #27272a);
+      border: 1px solid var(--color-border-primary, #27272a);
+    }
+    .mcl-seg-btn {
+      min-block-size: 24px;
+      padding: 0.25rem 0.4rem;
+      border-radius: 0.375rem;
+      font-size: 11px;
+      font-weight: 500;
+      text-align: center;
+      color: var(--color-text-secondary, #a1a1aa);
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .mcl-seg-btn:hover { color: var(--color-text-primary, #f4f4f5); }
+    .mcl-seg-btn[aria-pressed="true"] {
+      background-color: var(--color-ring-primary, #3b82f6);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .mcl-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+    .mcl-step-btn {
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      border-radius: 0.375rem;
+      border: 1px solid var(--color-border-primary, #27272a);
+      background-color: var(--color-background-tertiary, #27272a);
+      color: var(--color-text-primary, #f4f4f5);
+      font-weight: 600;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mcl-step-btn:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--color-text-primary, #ffffff) 8%, var(--color-background-tertiary, #27272a));
+    }
+    .mcl-step-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    #mcl-font-slider {
+      flex: 1 1 auto;
+      min-width: 0;
+      accent-color: var(--color-ring-primary, #3b82f6);
+      cursor: pointer;
+    }
+    .mcl-color-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .mcl-auto-chip {
+      min-block-size: 24px;
+      padding: 0.2rem 0.5rem;
+      border-radius: 0.375rem;
+      border: 1px solid var(--color-border-primary, #27272a);
+      background-color: var(--color-background-tertiary, #27272a);
+      color: var(--color-text-secondary, #a1a1aa);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .mcl-auto-chip[aria-pressed="true"] {
+      border-color: var(--color-ring-primary, #3b82f6);
+      background-color: color-mix(in srgb, var(--color-ring-primary, #3b82f6) 18%, transparent);
+      color: var(--color-text-primary, #f4f4f5);
+      font-weight: 600;
+    }
+    .mcl-swatch-list {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .mcl-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--color-border-secondary, #3f3f46);
+      forced-color-adjust: none;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 100ms ease, box-shadow 100ms ease;
+    }
+    .mcl-swatch:hover { transform: scale(1.1); }
+    .mcl-swatch[aria-pressed="true"] {
+      box-shadow: 0 0 0 2px var(--color-background-secondary, #18181b), 0 0 0 3.5px var(--color-ring-primary, #3b82f6);
+    }
+    .mcl-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      margin-left: auto;
+    }
+    #mcl-color-picker {
+      width: 26px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--color-border-primary, #27272a);
+      border-radius: 0.25rem;
+      background: transparent;
+      cursor: pointer;
+    }
+    .mcl-contrast-warn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: 0.5rem;
+      background-color: var(--color-background-warning, rgba(245, 158, 11, 0.12));
+      border: 1px solid var(--color-border-warning, rgba(217, 119, 6, 0.35));
+      color: var(--color-text-warning, #fcd34d);
+      font-size: 10.5px;
+    }
+    .mcl-contrast-msg-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+    .mcl-contrast-fix {
+      min-block-size: 24px;
+      padding: 0.15rem 0.45rem;
+      border-radius: 0.25rem;
+      border: 1px solid currentColor;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mcl-panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.5rem;
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--color-border-primary, #27272a);
+    }
+    .mcl-footer-btn {
+      min-block-size: 24px;
+      padding: 0.25rem 0.55rem;
+      border-radius: 0.375rem;
+      border: 1px solid var(--color-border-primary, #27272a);
+      background-color: var(--color-background-tertiary, #27272a);
+      color: var(--color-text-secondary, #a1a1aa);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .mcl-footer-btn:hover {
+      background-color: color-mix(in srgb, var(--color-text-primary, #ffffff) 8%, var(--color-background-tertiary, #27272a));
+      color: var(--color-text-primary, #f4f4f5);
+    }
+
     /* Interactivity & Animations */
     .cursor-pointer { cursor: pointer; }
     .cursor-help { cursor: help; }
@@ -259,24 +657,86 @@
   <div class="max-w-md mx-auto space-y-4">
 
     <!-- Top Bar -->
-    <div class="flex items-center justify-between pb-2 border-b border-primary gap-2">
-      <div class="flex items-center gap-2 shrink-0" title="My Context Lens: real-time LLM context inspector">
-        <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+    <div data-mcl-topbar class="pb-2 border-b border-primary">
+      <div class="flex items-center gap-2" title="My Context Lens: real-time LLM context inspector">
+        <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
         <h1 class="text-sm font-semibold tracking-wide uppercase text-primary">My Context Lens</h1>
         <span id="model-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-surface-tertiary text-secondary font-mono truncate max-w-[120px]">—</span>
       </div>
 
-      <div class="flex items-center gap-1.5 overflow-hidden">
+      <div class="flex items-center gap-1.5">
         <!-- Session selector / recent sessions dropdown -->
-        <select id="session-select" title="Switch session focus (default: Auto Latest)" class="bg-surface-tertiary text-primary text-[10px] font-mono rounded px-1.5 py-1 border border-secondary outline-none max-w-[110px] truncate cursor-pointer">
+        <select id="session-select" aria-label="Switch session focus" title="Switch session focus (default: Auto Latest)" class="bg-surface-tertiary text-primary text-[10px] font-mono rounded px-1.5 py-1 border border-secondary max-w-[110px] truncate cursor-pointer">
           <option value="">Auto (Latest)</option>
         </select>
 
         <!-- Clickable Conversation ID Badge (Copies full folder path) -->
         <button id="conv-badge" type="button" title="Click to copy full session folder path" class="font-mono text-[10px] text-secondary hover-text-primary max-w-[130px] truncate bg-surface-tertiary hover-surface px-2 py-1 rounded transition-colors flex items-center gap-1 cursor-pointer shrink-0">
-          <svg class="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <svg class="w-2.5 h-2.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
           <span id="conv-text">session</span>
         </button>
+      </div>
+
+      <button id="mcl-settings-btn" type="button" title="HUD Appearance Settings" aria-label="HUD Appearance Settings" aria-expanded="false" aria-controls="mcl-appearance-panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Appearance Panel (mounted outside 3s polled containers) -->
+    <div id="mcl-appearance-panel" class="mcl-panel-stack" role="region" aria-labelledby="mcl-appearance-heading" hidden>
+      <div class="mcl-panel-header">
+        <h2 id="mcl-appearance-heading" class="mcl-panel-title">Appearance</h2>
+        <button id="mcl-panel-close" type="button" class="mcl-icon-close" aria-label="Close Appearance Settings" title="Close">&times;</button>
+      </div>
+
+      <div class="mcl-field">
+        <span id="mcl-theme-label" class="mcl-label">Theme</span>
+        <div class="mcl-segmented" role="group" aria-labelledby="mcl-theme-label">
+          <button type="button" class="mcl-seg-btn" data-mcl-theme="auto" aria-pressed="true">Auto</button>
+          <button type="button" class="mcl-seg-btn" data-mcl-theme="dark" aria-pressed="false">Dark</button>
+          <button type="button" class="mcl-seg-btn" data-mcl-theme="light" aria-pressed="false">Light</button>
+        </div>
+      </div>
+
+      <div class="mcl-field">
+        <div class="mcl-field-row">
+          <label class="mcl-label" for="mcl-font-slider">Font Size</label>
+          <span id="mcl-font-size-val" class="mcl-mono-val">12px</span>
+        </div>
+        <div class="mcl-slider-row">
+          <button id="mcl-font-dec" type="button" class="mcl-step-btn" aria-label="Decrease font size" title="Decrease font size">-</button>
+          <input id="mcl-font-slider" type="range" min="10" max="18" step="1" value="12">
+          <button id="mcl-font-inc" type="button" class="mcl-step-btn" aria-label="Increase font size" title="Increase font size">+</button>
+        </div>
+      </div>
+
+      <div class="mcl-field">
+        <div class="mcl-field-row">
+          <span id="mcl-color-label" class="mcl-label">Font Color</span>
+          <span id="mcl-font-color-val" class="mcl-mono-val">Auto</span>
+        </div>
+        <div class="mcl-color-row">
+          <button id="mcl-color-auto" type="button" class="mcl-auto-chip" aria-pressed="true">Auto</button>
+          <div id="mcl-swatches" class="mcl-swatch-list" role="group" aria-label="Curated font color presets"></div>
+          <label class="mcl-picker-wrap" for="mcl-color-picker" title="Pick custom font color">
+            <span class="visually-hidden">Custom font color</span>
+            <input id="mcl-color-picker" type="color" value="#f4f4f5">
+          </label>
+        </div>
+        <div id="mcl-contrast-warning" class="mcl-contrast-warn" hidden role="status">
+          <span class="mcl-contrast-msg-wrap">
+            <span aria-hidden="true">&#9888;</span>
+            <span id="mcl-contrast-msg">Low contrast on current theme</span>
+          </span>
+          <button id="mcl-contrast-reset" type="button" class="mcl-contrast-fix">Use Auto</button>
+        </div>
+      </div>
+
+      <div class="mcl-panel-footer">
+        <button id="mcl-reset-btn" type="button" class="mcl-footer-btn">Reset to Defaults</button>
       </div>
     </div>
 
@@ -340,7 +800,7 @@
     <div class="bg-surface-secondary border border-primary rounded-xl p-3 shadow-card text-xs space-y-2">
       <div class="flex items-center justify-between border-b border-primary pb-1.5">
         <span class="font-semibold text-primary flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <svg class="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
           Previous Verification
         </span>
       </div>
@@ -382,6 +842,7 @@
 
   </div>
 
+  <script id="mcl-initial-appearance" type="application/json"><!-- INITIAL_APPEARANCE_JSON --></script>
   <!-- INLINE_APP_SCRIPT -->
 </body>
 </html>

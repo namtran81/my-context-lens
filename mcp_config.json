@@ -2,7 +2,7 @@
   "mcpServers": {
     "lens": {
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/mcp/dist/server.cjs"]
+      "args": ["${PLUGIN_ROOT}/mcp/dist/server.cjs", "--data-dir=${PLUGIN_DATA}"]
     }
   }
 }

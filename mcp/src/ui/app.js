@@ -3,6 +3,15 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables
 } from '@modelcontextprotocol/ext-apps';
+import {
+  DEFAULT_APPEARANCE,
+  FONT_SIZE_MIN,
+  FONT_SIZE_MAX,
+  FONT_SIZE_DEFAULT,
+  SWATCHES,
+  normalizeAppearance,
+  contrastRatio
+} from '../../lib/appearance.mjs';
 
 // Formatting helpers
 const fmt = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—');
@@ -79,10 +88,225 @@ let statsInFlight = null;
 let compactArmedTimer = null;
 let noticeHideTimer = null;
 
+// HUD Appearance state & host theme tracking
+const mediaQuery = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(prefers-color-scheme: light)')
+  : null;
+let hostTheme = mediaQuery?.matches ? 'light' : 'dark';
+let appearanceState = readInitialAppearance();
+let appearancePersistTimer = null;
+let appearanceSaveInFlight = false;
+let appearanceContrastFrame = null;
+let renderedSwatchTheme = '';
+
+function readInitialAppearance() {
+  try {
+    const el = document.getElementById('mcl-initial-appearance');
+    const raw = el ? el.textContent.trim() : '';
+    if (raw && !raw.startsWith('<!--')) {
+      return normalizeAppearance(JSON.parse(raw));
+    }
+  } catch {}
+  return { ...DEFAULT_APPEARANCE };
+}
+
+function resolveTheme(pref) {
+  if (pref === 'dark' || pref === 'light') return pref;
+  return hostTheme === 'light' ? 'light' : 'dark';
+}
+
+function parseCssColorToHex(cssColor) {
+  if (typeof cssColor !== 'string') return '';
+  const m = cssColor.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (!m) return '';
+  if (m[4] !== undefined && Number(m[4]) === 0) return '';
+  const toHex = (n) => Math.min(255, Math.max(0, Number(n))).toString(16).padStart(2, '0');
+  return `#${toHex(m[1])}${toHex(m[2])}${toHex(m[3])}`;
+}
+
+function updateContrastBanner() {
+  const contrastWarn = document.getElementById('mcl-contrast-warning');
+  const contrastMsg = document.getElementById('mcl-contrast-msg');
+  if (!contrastWarn) return;
+
+  if (!appearanceState.fontColor) {
+    contrastWarn.hidden = true;
+    return;
+  }
+  if (appearanceContrastFrame) {
+    cancelAnimationFrame(appearanceContrastFrame);
+  }
+  appearanceContrastFrame = requestAnimationFrame(() => {
+    appearanceContrastFrame = null;
+    const bBg = document.body ? parseCssColorToHex(getComputedStyle(document.body).backgroundColor) : '';
+    const cardEl = document.querySelector('.bg-surface-secondary');
+    const cBg = cardEl ? parseCssColorToHex(getComputedStyle(cardEl).backgroundColor) : '';
+    const ratios = [bBg, cBg]
+      .filter(Boolean)
+      .map((bg) => contrastRatio(appearanceState.fontColor, bg))
+      .filter((r) => Number.isFinite(r));
+    if (ratios.length === 0) {
+      contrastWarn.hidden = true;
+      return;
+    }
+    const minRatio = Math.min(...ratios);
+    if (minRatio < 4.5) {
+      if (contrastMsg) {
+        contrastMsg.textContent = `Low contrast (${minRatio.toFixed(1)}:1) on current theme`;
+      }
+      contrastWarn.hidden = false;
+    } else {
+      contrastWarn.hidden = true;
+    }
+  });
+}
+
+function renderSwatches(resolved) {
+  const swatchesWrap = document.getElementById('mcl-swatches');
+  if (!swatchesWrap) return;
+
+  if (renderedSwatchTheme !== resolved) {
+    const list = SWATCHES[resolved] || SWATCHES.dark;
+    swatchesWrap.innerHTML = '';
+    for (const item of list) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mcl-swatch';
+      btn.style.backgroundColor = item.hex;
+      btn.title = `${item.label} (${item.hex})`;
+      btn.setAttribute('aria-label', item.label);
+      btn.setAttribute('data-mcl-swatch', item.hex);
+      btn.addEventListener('click', () => {
+        applyAppearanceState({ ...appearanceState, fontColor: item.hex }, { persist: 'immediate' });
+      });
+      swatchesWrap.appendChild(btn);
+    }
+    renderedSwatchTheme = resolved;
+  }
+
+  for (const btn of swatchesWrap.children) {
+    btn.setAttribute('aria-pressed', String(appearanceState.fontColor === btn.getAttribute('data-mcl-swatch')));
+  }
+}
+
+function syncAppearanceControls(resolved) {
+  const themeBtns = document.querySelectorAll('[data-mcl-theme]');
+  for (const btn of themeBtns) {
+    btn.setAttribute('aria-pressed', String(btn.getAttribute('data-mcl-theme') === appearanceState.theme));
+  }
+
+  const slider = document.getElementById('mcl-font-slider');
+  const fontSizeVal = document.getElementById('mcl-font-size-val');
+  const btnDec = document.getElementById('mcl-font-dec');
+  const btnInc = document.getElementById('mcl-font-inc');
+  if (slider) slider.value = String(appearanceState.fontSize);
+  if (fontSizeVal) fontSizeVal.textContent = `${appearanceState.fontSize}px`;
+  if (btnDec) btnDec.disabled = appearanceState.fontSize <= FONT_SIZE_MIN;
+  if (btnInc) btnInc.disabled = appearanceState.fontSize >= FONT_SIZE_MAX;
+
+  const btnAutoColor = document.getElementById('mcl-color-auto');
+  const fontColorVal = document.getElementById('mcl-font-color-val');
+  const colorPicker = document.getElementById('mcl-color-picker');
+  if (btnAutoColor) btnAutoColor.setAttribute('aria-pressed', String(!appearanceState.fontColor));
+  if (fontColorVal) fontColorVal.textContent = appearanceState.fontColor || 'Auto';
+  if (colorPicker) {
+    const fallbackPicker = resolved === 'light' ? '#0f172a' : '#f4f4f5';
+    const nextPicker = appearanceState.fontColor || fallbackPicker;
+    if (String(colorPicker.value || '').toLowerCase() !== nextPicker) {
+      colorPicker.value = nextPicker;
+    }
+  }
+  renderSwatches(resolved);
+}
+
+function applyAppearanceDom() {
+  const root = document.documentElement;
+  const resolved = resolveTheme(appearanceState.theme);
+  const scale = Number((appearanceState.fontSize / FONT_SIZE_DEFAULT).toFixed(4));
+
+  root.setAttribute('data-mcl-theme-pref', appearanceState.theme);
+  root.setAttribute('data-mcl-resolved-theme', resolved);
+  root.style.setProperty('--mcl-font-scale', String(scale));
+
+  if (appearanceState.fontColor) {
+    root.setAttribute('data-mcl-custom-color', '1');
+    root.style.setProperty('--mcl-custom-fg', appearanceState.fontColor);
+  } else {
+    root.removeAttribute('data-mcl-custom-color');
+    root.style.removeProperty('--mcl-custom-fg');
+  }
+
+  applyDocumentTheme(resolved);
+  syncAppearanceControls(resolved);
+  updateContrastBanner();
+}
+
+async function persistAppearance(next) {
+  appearanceSaveInFlight = true;
+  try {
+    await app.callServerTool({
+      name: 'save_appearance',
+      arguments: next
+    });
+  } catch (err) {
+    console.error('Failed saving HUD appearance:', err);
+  } finally {
+    appearanceSaveInFlight = false;
+  }
+}
+
+function applyAppearanceState(nextRaw, { persist = 'immediate', fromServer = false } = {}) {
+  if (fromServer && (appearancePersistTimer || appearanceSaveInFlight)) {
+    return;
+  }
+  const next = normalizeAppearance(nextRaw);
+  const changed = next.theme !== appearanceState.theme
+    || next.fontSize !== appearanceState.fontSize
+    || next.fontColor !== appearanceState.fontColor;
+
+  if (!changed) {
+    if (!fromServer && persist === 'immediate' && appearancePersistTimer) {
+      clearTimeout(appearancePersistTimer);
+      appearancePersistTimer = null;
+      persistAppearance(appearanceState);
+    }
+    return;
+  }
+
+  appearanceState = next;
+  applyAppearanceDom();
+  if (fromServer) return;
+
+  if (appearancePersistTimer) {
+    clearTimeout(appearancePersistTimer);
+    appearancePersistTimer = null;
+  }
+  if (persist === 'debounced') {
+    appearancePersistTimer = setTimeout(() => {
+      appearancePersistTimer = null;
+      persistAppearance(appearanceState);
+    }, 120);
+  } else {
+    persistAppearance(appearanceState);
+  }
+}
+
+function setAppearancePanelOpen(open) {
+  const panel = document.getElementById('mcl-appearance-panel');
+  const btnToggle = document.getElementById('mcl-settings-btn');
+  if (!panel || !btnToggle) return;
+  panel.hidden = !open;
+  btnToggle.setAttribute('aria-expanded', String(open));
+  if (open) updateContrastBanner();
+}
+
 function applyHostContext(ctx) {
   if (!ctx) return;
-  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.theme === 'light' || ctx.theme === 'dark') {
+    hostTheme = ctx.theme;
+  }
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  applyAppearanceDom();
 }
 
 function showNotice(msg, durationMs = 5000) {
@@ -499,6 +723,10 @@ function applySnapshot(snapshot) {
 
   updateSessionSelectDropdown();
 
+  if (snapshot.appearance) {
+    applyAppearanceState(snapshot.appearance, { fromServer: true });
+  }
+
   if (snapshot.stats) {
     currentData = snapshot.stats;
     if (snapshot.stats.brainPath) {
@@ -602,9 +830,100 @@ function wireDomListeners() {
       }
     });
   }
+
+  // HUD Appearance Controls
+  const btnToggle = document.getElementById('mcl-settings-btn');
+  const btnClose = document.getElementById('mcl-panel-close');
+  const panel = document.getElementById('mcl-appearance-panel');
+  if (btnToggle && panel) {
+    btnToggle.addEventListener('click', () => {
+      setAppearancePanelOpen(panel.hidden);
+    });
+  }
+  btnClose?.addEventListener('click', () => {
+    setAppearancePanelOpen(false);
+    btnToggle?.focus();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && panel && !panel.hidden) {
+      setAppearancePanelOpen(false);
+      btnToggle?.focus();
+    }
+  });
+
+  document.querySelectorAll('[data-mcl-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextTheme = btn.getAttribute('data-mcl-theme');
+      applyAppearanceState({ ...appearanceState, theme: nextTheme }, { persist: 'immediate' });
+    });
+  });
+
+  const slider = document.getElementById('mcl-font-slider');
+  slider?.addEventListener('input', () => {
+    applyAppearanceState({ ...appearanceState, fontSize: Number(slider.value) }, { persist: 'debounced' });
+  });
+  slider?.addEventListener('change', () => {
+    applyAppearanceState({ ...appearanceState, fontSize: Number(slider.value) }, { persist: 'immediate' });
+  });
+  document.getElementById('mcl-font-dec')?.addEventListener('click', () => {
+    applyAppearanceState({ ...appearanceState, fontSize: appearanceState.fontSize - 1 }, { persist: 'immediate' });
+  });
+  document.getElementById('mcl-font-inc')?.addEventListener('click', () => {
+    applyAppearanceState({ ...appearanceState, fontSize: appearanceState.fontSize + 1 }, { persist: 'immediate' });
+  });
+
+  document.getElementById('mcl-color-auto')?.addEventListener('click', () => {
+    applyAppearanceState({ ...appearanceState, fontColor: '' }, { persist: 'immediate' });
+  });
+  document.getElementById('mcl-contrast-reset')?.addEventListener('click', () => {
+    applyAppearanceState({ ...appearanceState, fontColor: '' }, { persist: 'immediate' });
+  });
+  const colorPicker = document.getElementById('mcl-color-picker');
+  colorPicker?.addEventListener('input', () => {
+    applyAppearanceState({ ...appearanceState, fontColor: colorPicker.value }, { persist: 'debounced' });
+  });
+  colorPicker?.addEventListener('change', () => {
+    applyAppearanceState({ ...appearanceState, fontColor: colorPicker.value }, { persist: 'immediate' });
+  });
+
+  document.getElementById('mcl-reset-btn')?.addEventListener('click', async () => {
+    if (appearancePersistTimer) {
+      clearTimeout(appearancePersistTimer);
+      appearancePersistTimer = null;
+    }
+    appearanceSaveInFlight = true;
+    try {
+      const result = await app.callServerTool({
+        name: 'reset_appearance',
+        arguments: {}
+      });
+      const resetProfile = result?.structuredContent?.appearance || DEFAULT_APPEARANCE;
+      appearanceState = normalizeAppearance(resetProfile);
+      applyAppearanceDom();
+    } catch (err) {
+      console.error('Failed resetting HUD appearance:', err);
+      appearanceState = { ...DEFAULT_APPEARANCE };
+      applyAppearanceDom();
+    } finally {
+      appearanceSaveInFlight = false;
+    }
+  });
+
+  if (mediaQuery) {
+    const onMediaChange = (ev) => {
+      if (!app.getHostContext()?.theme) {
+        hostTheme = ev.matches ? 'light' : 'dark';
+        if (appearanceState.theme === 'auto') applyAppearanceDom();
+      }
+    };
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', onMediaChange);
+    }
+  }
 }
 
 async function init() {
+  applyAppearanceDom();
   wireDomListeners();
 
   // Register lifecycle handlers before connect() so no initial notification is missed.

@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
@@ -8,6 +8,7 @@ import { getEnabledPlugins, scanRules, scanSkills, scanAgents, redactHomePath } 
 import { SAFE_CONV_ID_RE, resolveSafeBrainPath } from './paths.mjs';
 import { createFileCache, createTtlCache } from './cache.mjs';
 import { buildStats, emptyStatsResponse, normalizeWorkspaceDirs } from './stats.mjs';
+import { DEFAULT_APPEARANCE, normalizeAppearance } from './appearance.mjs';
 
 const MODULE_DIR = typeof __dirname !== 'undefined'
   ? __dirname
@@ -115,6 +116,10 @@ export function formatSummaryText(snapshot) {
  */
 export function createLensService(options = {}) {
   const configPath = options.configPath || DEFAULT_CONFIG_PATH;
+  const resolvedDataDir = options.dataDir
+    || process.env.MY_CONTEXT_LENS_DATA_DIR
+    || join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'my-context-lens');
+  const appearancePath = join(resolvedDataDir, 'appearance.json');
   const fileCache = options.fileCache || createFileCache(20);
   const ttlCache = options.ttlCache || createTtlCache(30000, 20);
   const maxTranscriptBytes = Number.isFinite(options.maxTranscriptBytes) && options.maxTranscriptBytes > 0
@@ -177,8 +182,47 @@ export function createLensService(options = {}) {
     return topRecents;
   }
 
+  function getDefaultAppearance(config = loadLensConfig()) {
+    return normalizeAppearance(config?.appearance, DEFAULT_APPEARANCE);
+  }
+
+  function loadAppearance(config = loadLensConfig()) {
+    const defaults = getDefaultAppearance(config);
+    if (existsSync(appearancePath)) {
+      try {
+        const parsed = JSON.parse(readFileSync(appearancePath, 'utf8'));
+        return normalizeAppearance({ ...defaults, ...parsed }, defaults);
+      } catch {}
+    }
+    return defaults;
+  }
+
+  function saveAppearance(patch = {}) {
+    const config = loadLensConfig();
+    const defaults = getDefaultAppearance(config);
+    const current = loadAppearance(config);
+    const input = patch && typeof patch === 'object' ? patch : {};
+    const merged = {
+      theme: input.theme !== undefined ? input.theme : current.theme,
+      fontSize: input.fontSize !== undefined ? input.fontSize : current.fontSize,
+      fontColor: input.fontColor !== undefined ? input.fontColor : current.fontColor
+    };
+    const normalized = normalizeAppearance(merged, defaults);
+    mkdirSync(resolvedDataDir, { recursive: true });
+    writeFileSync(appearancePath, JSON.stringify(normalized, null, 2) + '\n', 'utf8');
+    return normalized;
+  }
+
+  function resetAppearance() {
+    if (existsSync(appearancePath)) {
+      rmSync(appearancePath, { force: true });
+    }
+    return getDefaultAppearance();
+  }
+
   function getContextSnapshot({ conversationId, workspaceDirs } = {}) {
     const config = loadLensConfig();
+    const appearance = loadAppearance(config);
     const recentConversations = listRecentConversations(config);
 
     const requestedConvId = typeof conversationId === 'string' ? conversationId.trim() : '';
@@ -188,7 +232,8 @@ export function createLensService(options = {}) {
       return {
         stats: emptyStatsResponse(config, null, '', 'No conversationId provided'),
         recentConversations,
-        activeConversationId: ''
+        activeConversationId: '',
+        appearance
       };
     }
 
@@ -198,7 +243,8 @@ export function createLensService(options = {}) {
       return {
         stats: emptyStatsResponse(config, null, '', 'Invalid conversationId format'),
         recentConversations,
-        activeConversationId: ''
+        activeConversationId: '',
+        appearance
       };
     }
 
@@ -211,7 +257,8 @@ export function createLensService(options = {}) {
       return {
         stats: emptyStatsResponse(config, activeConvId, displayBrainPath, 'Conversation log not found on disk'),
         recentConversations,
-        activeConversationId: activeConvId
+        activeConversationId: activeConvId,
+        appearance
       };
     }
 
@@ -223,7 +270,8 @@ export function createLensService(options = {}) {
           return {
             stats: emptyStatsResponse(config, activeConvId, displayBrainPath, 'Transcript file exceeds 50MB safety limit'),
             recentConversations,
-            activeConversationId: activeConvId
+            activeConversationId: activeConvId,
+            appearance
           };
         }
         const text = readFileSync(activeLogPath, 'utf8');
@@ -233,7 +281,8 @@ export function createLensService(options = {}) {
         return {
           stats: emptyStatsResponse(config, activeConvId, displayBrainPath, 'Failed reading conversation transcript'),
           recentConversations,
-          activeConversationId: activeConvId
+          activeConversationId: activeConvId,
+          appearance
         };
       }
     }
@@ -263,7 +312,8 @@ export function createLensService(options = {}) {
     return {
       stats,
       recentConversations,
-      activeConversationId: activeConvId
+      activeConversationId: activeConvId,
+      appearance
     };
   }
 
@@ -271,6 +321,9 @@ export function createLensService(options = {}) {
     loadLensConfig,
     listRecentConversations,
     getContextSnapshot,
-    formatSummaryText
+    formatSummaryText,
+    loadAppearance,
+    saveAppearance,
+    resetAppearance
   };
 }

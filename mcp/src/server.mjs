@@ -6,6 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 import { createLensService } from '../lib/service.mjs';
+import { hydrateAppearanceHtml } from '../lib/appearance.mjs';
 
 const SERVER_DIR = typeof __dirname !== 'undefined'
   ? __dirname
@@ -13,6 +14,20 @@ const SERVER_DIR = typeof __dirname !== 'undefined'
 
 export const APP_RESOURCE_URI = 'ui://my-context-lens/app.html';
 export const APP_MIME_TYPE = 'text/html;profile=mcp-app';
+
+function resolveDataDirArg(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith('--data-dir=')) {
+      const val = arg.slice('--data-dir='.length).trim();
+      if (val) return val;
+    } else if (arg === '--data-dir' && typeof argv[i + 1] === 'string') {
+      const val = argv[i + 1].trim();
+      if (val) return val;
+    }
+  }
+  return process.env.MY_CONTEXT_LENS_DATA_DIR || undefined;
+}
 
 function resolveAppHtmlPath() {
   if (process.env.MY_CONTEXT_LENS_APP_HTML) {
@@ -26,7 +41,8 @@ function resolveAppHtmlPath() {
 }
 
 const configPath = process.env.MY_CONTEXT_LENS_CONFIG || join(SERVER_DIR, '..', 'lens.config.json');
-const service = createLensService({ configPath });
+const dataDir = resolveDataDirArg(process.argv.slice(2));
+const service = createLensService({ configPath, dataDir });
 
 const server = new McpServer({
   name: 'my-context-lens',
@@ -51,7 +67,8 @@ server.registerResource(
     if (!existsSync(htmlPath)) {
       throw new Error(`MCP App bundle not found at ${htmlPath}. Run "npm run build" in mcp/.`);
     }
-    const html = readFileSync(htmlPath, 'utf8');
+    const rawHtml = readFileSync(htmlPath, 'utf8');
+    const html = hydrateAppearanceHtml(rawHtml, service.loadAppearance());
     return {
       contents: [
         {
@@ -132,6 +149,62 @@ server.registerTool(
         }
       ],
       structuredContent: snapshot
+    };
+  }
+);
+
+server.registerTool(
+  'save_appearance',
+  {
+    title: 'Save HUD Appearance',
+    description: 'App-only tool to persist HUD Appearance Profile changes.',
+    inputSchema: {
+      theme: z.enum(['auto', 'dark', 'light']).optional(),
+      fontSize: z.number().optional(),
+      fontColor: z.string().optional()
+    },
+    _meta: {
+      ui: {
+        visibility: ['app']
+      }
+    }
+  },
+  async (args = {}) => {
+    const appearance = service.saveAppearance(args);
+    return {
+      content: [
+        {
+          type: 'text',
+          text: 'ok'
+        }
+      ],
+      structuredContent: { appearance }
+    };
+  }
+);
+
+server.registerTool(
+  'reset_appearance',
+  {
+    title: 'Reset HUD Appearance',
+    description: 'App-only tool to reset the HUD Appearance Profile to defaults.',
+    inputSchema: {},
+    _meta: {
+      ui: {
+        visibility: ['app']
+      }
+    }
+  },
+  async () => {
+    const appearance = service.resetAppearance();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: 'ok'
+        }
+      ],
+      structuredContent: { appearance }
     };
   }
 );

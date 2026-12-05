@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -237,6 +237,71 @@ test('formatSummaryText formats populated and empty snapshots cleanly', () => {
     assert.match(emptySummary, /Waiting for telemetry/);
     assert.match(emptySummary, /No conversationId provided/);
     assert.ok(!emptySummary.includes('NaN'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadAppearance, saveAppearance, resetAppearance, and getContextSnapshot layer plugin data over config defaults', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-svc-app-'));
+  try {
+    const brainDir = join(dir, 'brain');
+    const dataDir = join(dir, 'plugin-data');
+    mkdirSync(brainDir);
+    writeTranscript(brainDir, 'conv-app-1234', sampleTranscriptLines(), 1700000400);
+
+    const cfgPath = join(dir, 'lens.config.json');
+    writeFileSync(cfgPath, JSON.stringify({
+      ...DEFAULT_CONFIG,
+      brainDir,
+      appearance: {
+        theme: 'dark',
+        fontSize: 14,
+        fontColor: '#e2e8f0'
+      }
+    }), 'utf8');
+
+    const service = createLensService({ configPath: cfgPath, dataDir });
+
+    // Falls back to lens.config.json appearance defaults when appearance.json does not exist
+    assert.deepEqual(service.loadAppearance(), {
+      theme: 'dark',
+      fontSize: 14,
+      fontColor: '#e2e8f0'
+    });
+
+    // saveAppearance persists normalized override to dataDir/appearance.json
+    const saved = service.saveAppearance({ theme: 'LIGHT', fontSize: 22, fontColor: '#1E3A8A' });
+    assert.deepEqual(saved, {
+      theme: 'light',
+      fontSize: 18,
+      fontColor: '#1e3a8a'
+    });
+    const persistedPath = join(dataDir, 'appearance.json');
+    assert.ok(existsSync(persistedPath));
+    assert.deepEqual(JSON.parse(readFileSync(persistedPath, 'utf8')), saved);
+
+    // Partial patch keeps other saved fields
+    const patched = service.saveAppearance({ fontColor: '' });
+    assert.deepEqual(patched, {
+      theme: 'light',
+      fontSize: 18,
+      fontColor: ''
+    });
+
+    // getContextSnapshot includes active appearance
+    const snap = service.getContextSnapshot({});
+    assert.deepEqual(snap.appearance, patched);
+
+    // resetAppearance deletes appearance.json and reverts to lens.config.json defaults
+    const reset = service.resetAppearance();
+    assert.equal(existsSync(persistedPath), false);
+    assert.deepEqual(reset, {
+      theme: 'dark',
+      fontSize: 14,
+      fontColor: '#e2e8f0'
+    });
+    assert.deepEqual(service.getContextSnapshot({}).appearance, reset);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
